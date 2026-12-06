@@ -1,16 +1,30 @@
 from pathlib import Path
 import pymupdf
+import shutil
+import subprocess
+import os
 from docx import Document as WordDocument
 from bs4 import BeautifulSoup
 from .models import Document, Segment
 
 
-def parse_document(path: Path) -> Document:
+def ocr_page(page):
+    executable = os.environ.get('TESSERACT_CMD') or shutil.which('tesseract')
+    if not executable:
+        raise RuntimeError('Tesseract not found; install it and Persian fas language data')
+    pix = page.get_pixmap(dpi=300, alpha=False)
+    proc = subprocess.run([executable, 'stdin', 'stdout', '-l', 'fas+eng', '--psm', '6'], input=pix.tobytes('png'), capture_output=True, timeout=90)
+    if proc.returncode:
+        raise RuntimeError(proc.stderr.decode('utf-8', errors='replace').strip())
+    return proc.stdout.decode('utf-8')
+
+
+def parse_document(path: Path, ocr: bool = False) -> Document:
     path = Path(path)
     result = Document(path.name)
-    def add(location, text):
+    def add(location, text, method="native", context=None):
         if text.strip():
-            result.segments.append(Segment(location, text))
+            result.segments.append(Segment(location, text, method, context or {}))
     try:
         match path.suffix.lower():
             case '.txt':
@@ -21,7 +35,24 @@ def parse_document(path: Path) -> Document:
                         text = page.get_text()
                         add(f'page:{i}', text)
                         if not text.strip():
-                            result.warnings.append(f'Page {i}: no extractable text; OCR not implemented')
+                            if ocr:
+                                try:
+                                    text = ocr_page(page)
+                                    add(f'page:{i}/ocr', text, 'ocr')
+                                    result.warnings.append(f'Page {i}: OCR transcription; manual verification required')
+                                except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
+                                    result.warnings.append(f'Page {i}: OCR failed: {exc}')
+                            else:
+                                result.warnings.append(f'Page {i}: no extractable text; use --ocr')
+                        else:
+                            try:
+                                for t, table in enumerate(page.find_tables().tables, 1):
+                                    for r, row in enumerate(table.extract(), 1):
+                                        for c, cell in enumerate(row, 1):
+                                            if cell:
+                                                add(f'page:{i}/table:{t}/row:{r}/cell:{c}', cell, 'pdf_cell')
+                            except Exception as exc:
+                                result.warnings.append(f'Page {i}: table extraction failed: {exc}')
             case '.docx':
                 doc = WordDocument(path)
                 for i, para in enumerate(doc.paragraphs, 1):
@@ -35,6 +66,9 @@ def parse_document(path: Path) -> Document:
                 if b'<html' in data[:4096].lower() or b'<table' in data[:4096].lower() or b'<!doctype html' in data[:4096].lower():
                     soup = BeautifulSoup(data, 'html.parser')
                     for t, table in enumerate(soup.find_all('table'), 1):
+                        unit = table.find_previous(string=lambda x: x and 'کلیه مبالغ' in x)
+                        if unit:
+                            add(f'table:{t}/unit-note', str(unit))
                         for r, row in enumerate(table.find_all('tr'), 1):
                             for c, cell in enumerate(row.find_all(['td', 'th'], recursive=False), 1):
                                 add(f'table:{t}/row:{r}/cell:{c}', cell.get_text())

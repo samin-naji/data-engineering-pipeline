@@ -24,18 +24,21 @@ PATTERNS = [
  ('amount', r'ریال\s+(?:(?:هزار|میلیون|میلیارد)\s*)?\d+(?:[,،٬]\d{3})*', 'amount_reverse_candidate'),
  ('person_national_code', PERSON_ID+r'\s*(?P<value>\d{10})(?!\d)', 'labelled_person_id'),
  ('organization_national_id', ORG_ID+r'\s*(?P<value>\d{11})(?!\d)', 'labelled_org_id'),
- ('registration_number', r'شماره\s+ثبت\s*(?P<value>\d+)', 'registration'),
+ ('registration_number', r'شماره\s+ثبت\s*(?P<value>\d{1,9})(?!\d)', 'registration'),
  ('organization', r'آگهی\s+تغییرات\s+شرکت\s+(?P<value>[^\n]+?)(?=\s+(?:شرکت\s+)?سهامی\s+(?:خاص|عام))', 'gazette_heading'),
  ('person', r'(?:آقای(?:/خانم)?|خانم)\s+(?P<value>'+NAME+r')(?=\s+(?:'+PERSON_ID+r'|به\s+عنوان|به\s+سمت))', 'honorific_person'),
- ('person', r'(?P<value>'+NAME+r')(?=\s+با\s+کد\s*ملی)', 'person_before_code_candidate'),
+ ('person', r'(?:^|[:؛]|\sو\s+)\s*(?P<value>'+NAME+r')(?=\s+با\s+کد\s*ملی)', 'person_before_code_candidate'),
  ('organization', r'(?P<value>(?:موسسه|مؤسسه)\s+حسابرسی\s+[^\n\d]+?)(?=\s+(?:به\s+)?'+ORG_ID+r')', 'auditor_org'),
  ('organization', r'(?:نماینده|نمایندگی(?:\s+از)?)\s+(?P<value>[^\n\d]+?)(?=\s+(?:به\s+سمت|(?:به\s+)?'+ORG_ID+r'))', 'represented_org'),
+ ('organization', r'(?P<value>شرکت\s+[آ-ی ]{3,90}?)(?=\s*\((?:سهامی\s+(?:عام|خاص)|با\s+مسئولیت\s+محدود)\))', 'explicit_legal_form'),
  ('role', ROLE, 'role_candidate'),
 ]
 
 def extract(document):
     mentions, relations = [], []
     for segment in document.segments:
+        if segment.method == "pdf_cell":
+            continue  # table-specific rules; avoid duplicate generic page matches
         view, offsets = matching_view(segment.text)
         seen = set()
         local = []
@@ -46,7 +49,7 @@ def extract(document):
                 key = (kind,start,end)
                 if key in seen: continue
                 seen.add(key)
-                item = Mention(document.filename,kind,segment.text[start:end],segment.location,start,end,rule,f'{document.filename}:{segment.location}:{kind}:{start}:{end}')
+                item = Mention(document.filename,kind,segment.text[start:end],segment.location,start,end,rule,f'{document.filename}:{segment.location}:{kind}:{start}:{end}', {'method':segment.method, 'review_required':segment.method=='ocr'})
                 local.append(item)
         local.sort(key=lambda m:(m.start,m.end,m.type))
         mentions.extend(local)
@@ -67,4 +70,8 @@ def extract(document):
                     normalized,_ = matching_view(prefix)
                     if not re.search(r'به\s+(?:سمت|عنوان)',normalized): continue
                     relations.append(Relation(person.id,target.id,role.id,segment.location,segment.text[person.start:role.end],person.start,role.end))
+    from .table_extraction import extract_tables
+    extra, links = extract_tables(document, matching_view, mentions)
+    mentions.extend(extra)
+    relations.extend(links)
     return mentions, relations

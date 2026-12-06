@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 class Segment:
     location: str
     text: str
+    method: str = "native"
+    context: dict = field(default_factory=dict)
 
 @dataclass
 class Document:
@@ -21,6 +23,7 @@ class Mention:
     end: int
     rule: str
     id: str
+    context: dict = field(default_factory=dict)
 
 @dataclass
 class Relation:
@@ -31,3 +34,5 @@ class Relation:
     evidence: str
     start: int
     end: int
+    sources: list[str] = field(default_factory=list)
+    relation_type: str = "appointment"
