@@ -8,6 +8,7 @@ from src.normalizers import clean,identifier,date_value,amount_value
 from src.database import build_database
 from src.parsers import parse_document
 from src.extractors import extract
+from contextlib import closing
 
 
 def test_raw_roundtrip(tmp_path):
@@ -45,7 +46,7 @@ def test_id_first_and_rebuild(tmp_path):
     raw=tmp_path/'raw'; db=tmp_path/'entities.db'
     save_snapshot(raw,records)
     first=build_database(raw,db)
-    with sqlite3.connect(db) as c:
+    with closing(sqlite3.connect(db)) as c:
         assert c.execute('SELECT count(*) FROM organizations').fetchone()==(1,)
         assert c.execute('SELECT count(*) FROM organization_aliases').fetchone()==(2,)
         assert c.execute('SELECT count(*) FROM people').fetchone()==(1,)
@@ -54,7 +55,7 @@ def test_id_first_and_rebuild(tmp_path):
         assert c.execute('SELECT event_date FROM relationships').fetchone()==('1402-01-31',)
         before=list(c.iterdump())
     assert build_database(raw,db)==first
-    with sqlite3.connect(db) as c:
+    with closing(sqlite3.connect(db)) as c:
         assert list(c.iterdump())==before
         assert c.execute('PRAGMA foreign_key_check').fetchall()==[]
     # Manifest prevents stale document files from being imported.
