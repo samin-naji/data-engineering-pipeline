@@ -110,3 +110,37 @@ Dependency version pinning improves reproducibility. Passing unit tests does not
 ### Status
 
 Resolved in the current Windows environment. Extraction accuracy still requires manual verification.
+
+## SQLite Connection Lifecycle on Windows
+
+### Problem
+
+The idempotency test failed on Windows with `PermissionError: [WinError 5]` during atomic database replacement. The remaining eleven tests passed, and the complete extraction pipeline successfully generated the SQLite database.
+
+### Root Cause
+
+SQLite's connection context manager manages transactions but does not automatically close the database connection. The remaining open connection prevented Windows from replacing the database file.
+
+### Solution
+
+Used `contextlib.closing()` to explicitly manage the SQLite connection lifecycle in tests.
+
+### Verification
+
+- All 12 automated tests passed on Windows using Python 3.11.5.
+- The complete test suite executed in 1.84 seconds.
+- Two consecutive database rebuilds produced identical record counts.
+- The automated idempotency test passed.
+- SQLite integrity check returned `ok`.
+- Foreign key check returned no violations.
+- Five non-blocking SWIG-related deprecation warnings remained.
+
+### Lesson Learned
+
+- Transaction management and connection lifecycle management are separate responsibilities.
+- File replacement behaviour differs between Windows and Linux.
+- Cross-platform testing is essential for reproducible data pipelines.
+
+### Status
+
+Resolved and verified on Windows. Manual extraction accuracy evaluation remains pending.
