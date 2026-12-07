@@ -144,3 +144,35 @@ Used `contextlib.closing()` to explicitly manage the SQLite connection lifecycle
 ### Status
 
 Resolved and verified on Windows. Manual extraction accuracy evaluation remains pending.
+
+## SQL Query Execution and Verification
+
+### Implementation
+
+Implemented nine independent SQL queries and a read-only Python query runner. Query results are exported as UTF-8 CSV files.
+
+### Verification
+
+All nine queries executed successfully in the Windows environment.
+
+| Query | Returned Rows |
+|---|---:|
+| People in multiple organizations | 2 |
+| Organization aliases | 44 |
+| Connections with sources | 42 |
+| Organization connections | 14 |
+| Historical roles | 28 |
+| Financial mentions | 271 |
+| Review queue | 116 |
+| Document coverage | 20 |
+| Normalized dates | 68 |
+
+The results matched the previous execution environment.
+
+### Limitations
+
+Successful query execution confirms operational correctness but does not guarantee semantic extraction accuracy. Manual verification against the original documents remains necessary.
+
+### Status
+
+SQL query execution verified successfully on Windows.
