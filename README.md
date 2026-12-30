@@ -4,22 +4,6 @@ A Python-based data-engineering pipeline for processing Persian-language busines
 
 > **Status:** The implementation has been exercised against a 20-document corpus. Reported test and query results are implementation checks.
 
-## Contents
-
-- [Overview](#overview)
-- [Features](#features)
-- [Architecture](#architecture)
-- [Technology Stack](#technology-stack)
-- [Repository Layout](#repository-layout)
-- [Setup](#setup)
-- [Running the Pipeline](#running-the-pipeline)
-- [Database](#database)
-- [SQL Queries](#sql-queries)
-- [Observed Results](#observed-results)
-- [Testing](#testing)
-- [Limitations](#limitations)
-- [Engineering Decisions](#engineering-decisions)
-- [Data Handling](#data-handling)
 
 ## Overview
 
